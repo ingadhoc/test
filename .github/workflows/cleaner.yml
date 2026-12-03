@@ -5,8 +5,9 @@
 name: Delete PR branch from fork and base repo
 
 on:
-  pull_request_target:
-    types: [closed]
+  workflow_run:
+    workflows: [pr closed]
+    types: [completed]
 
   # Trigger manual
   workflow_dispatch:
@@ -22,9 +23,9 @@ jobs:
     if: >
       github.repository_owner == 'ingadhoc' &&
       (
-        (github.event_name == 'pull_request_target' && github.event.pull_request.merged == false && github.event.sender.login == 'roboadhoc') ||
+        (github.event_name == 'pull_request_target' && github.event.pull_request.merged == false && github.event.sender.login == 'vib-adhoc') ||
         (github.event_name == 'workflow_dispatch') ||
-        (github.event_name == 'deployment_status' &&  github.event.deployment_status.state == 'success')
+        (github.event_name == 'workflow_run')
       )
     steps:
       - name: Delete branch from base and fork repos
@@ -45,16 +46,30 @@ jobs:
             let repoName = context.repo.repo;
             let pullRequest;
 
-            if (context.eventName === 'workflow_dispatch' || context.eventName === 'deployment_status') {
+            if (context.eventName === 'workflow_dispatch' || context.eventName === 'workflow_run') {
               let prNumber = 0;
               if (context.eventName === 'workflow_dispatch') {
                 prNumber = context.payload.inputs.pull_request_number;
                 core.info(`Manual trigger for PR #${prNumber}`);
               }
 
-              if (context.eventName === 'deployment_status') {
-                prNumber = context.payload.deployment_status.description.split("#")[1].split(" ")[0];
-                core.info(`deployment_status trigger for PR #${prNumber}`);
+              if (context.eventName === 'workflow_run') {
+                // workflow_run does not carry the PR for forks, so find it by head branch and sha.
+                const run = context.payload.workflow_run;
+                const closedPulls = (await github.rest.pulls.list({
+                  owner: repoOwner,
+                  repo: repoName,
+                  state: 'closed',
+                  head: `${run.head_repository.owner.login}:${run.head_branch}`,
+                })).data;
+                const closedPull = closedPulls.find(pr => pr.head.sha === run.head_sha);
+                if (!closedPull) {
+                  core.info(`No closed PR found for ${run.head_sha}. No action needed.`);
+                  core.setOutput('validation_passed', 'false');
+                  return;
+                }
+                prNumber = closedPull.number;
+                core.info(`workflow_run trigger for PR #${prNumber}`);
               }
 
               // Fetch the PR data using the number
@@ -85,8 +100,8 @@ jobs:
               // Get the user who closed the PR from the event
               const closedByLogin = closeEvent && closeEvent.actor ? closeEvent.actor.login : null;
 
-              if (closedByLogin !== 'roboadhoc') {
-                core.info(`PR #${prNumber} was not closed by 'roboadhoc' (${closedByLogin}). No action needed.`);
+              if (closedByLogin !== 'vib-adhoc') {
+                core.info(`PR #${prNumber} was not closed by 'vib-adhoc' (${closedByLogin}). No action needed.`);
                 core.setOutput('validation_passed', 'false');
                 return;
               }
