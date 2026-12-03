@@ -23,7 +23,7 @@ jobs:
     if: >
       github.repository_owner == 'ingadhoc' &&
       (
-        (github.event_name == 'pull_request_target' && github.event.pull_request.merged == false && github.event.sender.login == 'vib-adhoc') ||
+        (github.event_name == 'pull_request_target' && github.event.pull_request.merged == false && github.event.sender.login == 'roboadhoc') ||
         (github.event_name == 'workflow_dispatch') ||
         (github.event_name == 'workflow_run')
       )
@@ -100,8 +100,8 @@ jobs:
               // Get the user who closed the PR from the event
               const closedByLogin = closeEvent && closeEvent.actor ? closeEvent.actor.login : null;
 
-              if (closedByLogin !== 'vib-adhoc') {
-                core.info(`PR #${prNumber} was not closed by 'vib-adhoc' (${closedByLogin}). No action needed.`);
+              if (closedByLogin !== 'roboadhoc') {
+                core.info(`PR #${prNumber} was not closed by 'roboadhoc' (${closedByLogin}). No action needed.`);
                 core.setOutput('validation_passed', 'false');
                 return;
               }
