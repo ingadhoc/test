@@ -15,7 +15,9 @@ permissions:
 
 jobs:
   status:
-    if: github.event.workflow_run.event == 'pull_request'
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       # Never check out or run PR code here: this job has a write token.
@@ -28,31 +30,19 @@ jobs:
           HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
           HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          RUN_URL: ${{ github.event.workflow_run.html_url }}
         run: |
-          case "$CONCLUSION" in
-            success) state=success; description="pre-commit passed" ;;
-            failure) state=failure; description="pre-commit failed" ;;
-            *) state=error; description="pre-commit run ended as $CONCLUSION" ;;
-          esac
-
+          state=success
+          description="pre-commit passed"
           # A fork PR runs its own copy of the workflow, so check that it did not change it.
-          if [ "$state" = success ] && [ "$HEAD_REPO" != "$REPO" ]; then
+          if [ "$HEAD_REPO" != "$REPO" ]; then
             pr=$(gh api "repos/$REPO/pulls?state=open&head=$HEAD_OWNER:$HEAD_BRANCH" \
               --jq "map(select(.head.sha == \"$HEAD_SHA\")) | .[0].number // empty")
-            if [ -z "$pr" ]; then
-              state=error
-              description="Could not find the pull request of this commit"
-            elif gh api --paginate "repos/$REPO/pulls/$pr/files" --jq '.[].filename' \
+            [ -n "$pr" ] || { echo "::error::No open pull request for $HEAD_SHA"; exit 1; }
+            if gh api --paginate "repos/$REPO/pulls/$pr/files" --jq '.[].filename' \
                 | grep -qE '^(\.github/workflows/|\.pre-commit-config\.yaml$)'; then
               state=failure
               description="Fork PRs may not modify workflows or the pre-commit config"
             fi
           fi
-
           gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" \
-            -f state="$state" \
-            -f context="mergebot/pre-commit" \
-            -f description="$description" \
-            -f target_url="$RUN_URL"
+            -f state="$state" -f context=mergebot/pre-commit -f description="$description"
