@@ -2,7 +2,7 @@
 # Changes here will be lost on a future update.
 # See: https://github.com/ingadhoc/addons-repo-template
 
-name: Delete branches of PRs closed by vib-adhoc (test)
+name: Delete branches of PRs closed by roboadhoc
 
 on:
   schedule:
@@ -65,8 +65,8 @@ jobs:
                 owner, repo, issue_number: pr.number, per_page: 100,
               });
               const lastClose = events.filter(e => e.event === 'closed').pop();
-              if (lastClose?.actor?.login !== 'vib-adhoc') continue;
-              core.info(`PR #${pr.number} (${pr.head.label}) was closed by vib-adhoc (test)`);
+              if (lastClose?.actor?.login !== 'roboadhoc') continue;
+              core.info(`PR #${pr.number} (${pr.head.label}) was closed by roboadhoc`);
               if (pr.head.repo.full_name === `${owner}/${repo}`) {
                 await deleteRef(github, owner, pr.head.ref);
               }
