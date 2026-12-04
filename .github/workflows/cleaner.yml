@@ -36,7 +36,7 @@ jobs:
             const { owner, repo } = context.repo;
             // One day more than the cron interval, so a late run does not miss a PR.
             const since = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
-            const dev = getOctokit(process.env.DEV_TOKEN);
+            const dev = new github.constructor({ auth: process.env.DEV_TOKEN });
 
             const openRefs = new Set(
               (await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 }))
