@@ -2,7 +2,7 @@
 # Changes here will be lost on a future update.
 # See: https://github.com/ingadhoc/addons-repo-template
 
-name: Delete branches of PRs closed by roboadhoc
+name: Delete branches of merged PRs and PRs closed by roboadhoc
 
 on:
   schedule:
@@ -60,13 +60,15 @@ jobs:
             }
 
             for (const pr of closed) {
-              if (pr.merged_at || pr.closed_at < since || !pr.head.repo || openRefs.has(pr.head.ref)) continue;
-              const events = await github.paginate(github.rest.issues.listEventsForTimeline, {
-                owner, repo, issue_number: pr.number, per_page: 100,
-              });
-              const lastClose = events.filter(e => e.event === 'closed').pop();
-              if (lastClose?.actor?.login !== 'roboadhoc') continue;
-              core.info(`PR #${pr.number} (${pr.head.label}) was closed by roboadhoc`);
+              if (pr.closed_at < since || !pr.head.repo || openRefs.has(pr.head.ref)) continue;
+              if (!pr.merged_at) {
+                const events = await github.paginate(github.rest.issues.listEventsForTimeline, {
+                  owner, repo, issue_number: pr.number, per_page: 100,
+                });
+                const lastClose = events.filter(e => e.event === 'closed').pop();
+                if (lastClose?.actor?.login !== 'roboadhoc') continue;
+              }
+              core.info(`PR #${pr.number} (${pr.head.label}) was ${pr.merged_at ? 'merged' : 'closed by roboadhoc'}`);
               if (pr.head.repo.full_name === `${owner}/${repo}`) {
                 await deleteRef(github, owner, pr.head.ref);
               }
