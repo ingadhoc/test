@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
+    inputs:
+      days:
+        description: "Look at PRs closed in the last N days"
+        type: number
+        default: 8
 
 permissions:
   contents: write
@@ -31,11 +36,15 @@ jobs:
         uses: actions/github-script@v8
         env:
           DEV_TOKEN: ${{ steps.app-token.outputs.token }}
+          DAYS: ${{ inputs.days || 8 }}
         with:
           script: |
             const { owner, repo } = context.repo;
-            // One day more than the cron interval, so a late run does not miss a PR.
-            const since = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
+            // The default is one day more than the cron interval, so a late run does not miss a PR.
+            const days = Number(process.env.DAYS);
+            if (!(days > 0)) throw new Error(`Invalid number of days: ${process.env.DAYS}`);
+            const since = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
+            core.info(`Looking at PRs closed since ${since}`);
             const dev = new github.constructor({ auth: process.env.DEV_TOKEN });
 
             const openRefs = new Set(
