@@ -49,9 +49,10 @@ jobs:
             exit 0
           fi
           out=$(mktemp -d)
-          fetch() {  # $1 = path in the fork, $2 = local file
-            gh api -X GET -H "Accept: application/vnd.github.raw+json" \
-              "repos/$src/contents/$1" -f ref="$branch" > "$2"
+          ref_q=$(jq -rn --arg b "$branch" '$b | @uri')
+          fetch() {  # $1 = path in the fork, $2 = local file; curl, because gh api breaks binary files
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
+              "https://api.github.com/repos/$src/contents/$1?ref=$ref_q" -o "$2"
           }
           gh extension install github/gh-pr-artifact --pin v0.5.1
           for name in $(jq -r '.[] | select(.type == "file") | .name | select(endswith(".md")) | rtrimstr(".md")' <<< "$listing"); do
